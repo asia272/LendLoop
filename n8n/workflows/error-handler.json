@@ -1,0 +1,78 @@
+{
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c3000000-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs whenever a LendLoop workflow fails, so failures are never silent.\nconst e = $json;\nconst summary = {\n  workflow: e.workflow?.name,\n  executionId: e.execution?.id,\n  failedNode: e.execution?.lastNodeExecuted,\n  message: e.execution?.error?.message,\n  at: new Date().toISOString(),\n};\nconsole.error('[lendloop] WORKFLOW FAILED', JSON.stringify(summary));\nreturn [{ json: { ...summary, text: `LendLoop workflow \"${summary.workflow}\" failed at \"${summary.failedNode}\": ${summary.message} (execution ${summary.executionId})` } }];\n"
+      },
+      "id": "c3000000-0000-4000-8000-000000000002",
+      "name": "Format error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.text }) }}",
+        "options": {}
+      },
+      "id": "c3000000-0000-4000-8000-000000000003",
+      "name": "Alert Slack/Discord (optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        200
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format error": {
+      "main": [
+        [
+          {
+            "node": "Alert Slack/Discord (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
